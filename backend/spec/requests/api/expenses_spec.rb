@@ -5,8 +5,8 @@ RSpec.describe "Api::Expenses", type: :request do
   let!(:transport_category) { Category.create!(name: "Transport") }
 
   describe "GET /api/expenses" do
-  let!(:expense1) { Expense.create!(description: "Lunch", amount: 100.00, category: food_category, date: Date.today) }
-  let!(:expense2) { Expense.create!(description: "Taxi", amount: 50.00, category: transport_category, date: Date.today) }
+    let!(:older_expense) { Expense.create!(description: "Lunch", amount: 100.00, category: food_category, date: Date.today - 5) }
+    let!(:newer_expense) { Expense.create!(description: "Taxi", amount: 50.00, category: transport_category, date: Date.today - 1) }
 
     it "returns all expenses with category information" do
       get "/api/expenses"
@@ -16,12 +16,24 @@ RSpec.describe "Api::Expenses", type: :request do
       expect(json.length).to eq(2)
     end
 
-    it "returns expenses in descending order by created_at" do
+    it "returns expenses in descending order by expense date" do
       get "/api/expenses"
 
       json = JSON.parse(response.body)
-      expect(json.first["id"]).to eq(expense2.id)
-      expect(json.last["id"]).to eq(expense1.id)
+      expect(json.first["id"]).to eq(newer_expense.id)
+      expect(json.last["id"]).to eq(older_expense.id)
+    end
+
+    it "filters by expense date when year and month are provided" do
+      this_month = Expense.create!(description: "This month", amount: 10.00, category: food_category, date: Date.today)
+      last_month = Expense.create!(description: "Last month", amount: 10.00, category: food_category, date: Date.today.prev_month)
+
+      get "/api/expenses", params: { year: Date.today.year, month: Date.today.month }
+
+      json = JSON.parse(response.body)
+      ids = json.map { |e| e["id"] }
+      expect(ids).to include(this_month.id)
+      expect(ids).not_to include(last_month.id)
     end
   end
 
